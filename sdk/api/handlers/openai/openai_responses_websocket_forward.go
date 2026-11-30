@@ -998,6 +998,11 @@ func buildResponsesWebsocketErrorPayload(errMsg *interfaces.ErrorMessage) ([]byt
 		// Return a canonical sanitized overload error object rather than copying
 		// a raw historical error payload captured from another caller's request.
 		body = []byte(responsesWebsocketCanonicalOverloadBody)
+	} else if termination := (*cliproxyexecutor.RequestTerminatedError)(nil); errors.As(errCause, &termination) {
+		pluginBody := termination.ResponseBody()
+		if json.Valid(pluginBody) && ojson.GetBytesNoCopy(pluginBody, "error").IsObject() {
+			body = pluginBody
+		}
 	}
 	payloadDoc := ojson.NewDoc([]byte(`{}`))
 	if errSet := payloadDoc.Set("type", wsEventTypeError); errSet != nil {
