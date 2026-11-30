@@ -127,30 +127,31 @@ func setCodexRequiredBoolDoc(rawJSON []byte, ensureDoc func() *ojson.Doc, path s
 
 func setCodexRequiredIncludeDoc(rawJSON []byte, ensureDoc func() *ojson.Doc) {
 	current := ojson.GetBytesNoCopy(rawJSON, "include")
-	includeSources := false
+	values := current.Array()
+	include := []string{"reasoning.encrypted_content"}
 	if current.IsArray() {
-		values := current.Array()
-		for _, value := range values {
-			if value.Type == ojson.String && value.String() == "web_search_call.action.sources" {
-				includeSources = true
+		for _, field := range []string{"web_search_call.action.sources", "web_search_call.results"} {
+			for _, value := range values {
+				if value.Type == ojson.String && value.String() == field {
+					include = append(include, field)
+					break
+				}
+			}
+		}
+
+		canonical := len(values) == len(include)
+		for index, value := range values {
+			if !canonical || value.Type != ojson.String || value.String() != include[index] {
+				canonical = false
 				break
 			}
 		}
-		if !includeSources && len(values) == 1 && values[0].Type == ojson.String && values[0].String() == "reasoning.encrypted_content" {
-			return
-		}
-		if includeSources && len(values) == 2 &&
-			values[0].Type == ojson.String && values[0].String() == "reasoning.encrypted_content" &&
-			values[1].Type == ojson.String && values[1].String() == "web_search_call.action.sources" {
+		if canonical {
 			return
 		}
 	}
 
-	encoded := []byte(`["reasoning.encrypted_content"]`)
-	if includeSources {
-		encoded = []byte(`["reasoning.encrypted_content","web_search_call.action.sources"]`)
-	}
-	_ = ensureDoc().SetRawBytes("include", encoded)
+	_ = ensureDoc().Set("include", include)
 }
 
 func deleteCodexRequestFieldsDoc(rawJSON []byte, ensureDoc func() *ojson.Doc, paths ...string) {
