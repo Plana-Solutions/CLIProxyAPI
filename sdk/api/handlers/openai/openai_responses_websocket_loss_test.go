@@ -1923,3 +1923,22 @@ func TestResponsesWebsocketSameSessionLaterCreate429DoesNotReplayAfterDownstream
 		t.Fatalf("authBCreates = %d, want 0 (must not silently replay after downstream commit)", authBCreates.Load())
 	}
 }
+
+func TestBuildResponsesWebsocketErrorPayloadPreservesPluginTermination(t *testing.T) {
+	payload, err := buildResponsesWebsocketErrorPayload(&interfaces.ErrorMessage{
+		StatusCode: http.StatusBadRequest,
+		Error: &coreexecutor.RequestTerminatedError{
+			HTTPStatus: http.StatusBadRequest,
+			Body:       []byte(`{"error":{"type":"invalid_request_error","code":"speed_tier_disabled","message":"Turn off Ultrafast and retry."}}`),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ojson.GetBytesNoCopy(payload, "error.message").String(); got != "Turn off Ultrafast and retry." {
+		t.Fatalf("error.message = %q", got)
+	}
+	if got := ojson.GetBytesNoCopy(payload, "error.code").String(); got != "speed_tier_disabled" {
+		t.Fatalf("error.code = %q", got)
+	}
+}

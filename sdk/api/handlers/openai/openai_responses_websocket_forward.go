@@ -787,6 +787,13 @@ func buildResponsesWebsocketErrorPayload(errMsg *interfaces.ErrorMessage) ([]byt
 		errCause = errMsg.Error
 	}
 	body := handlers.BuildErrorResponseBodyWithError(status, errText, errCause)
+	var termination *cliproxyexecutor.RequestTerminatedError
+	if errors.As(errCause, &termination) {
+		pluginBody := termination.ResponseBody()
+		if json.Valid(pluginBody) && ojson.GetBytesNoCopy(pluginBody, "error").IsObject() {
+			body = pluginBody
+		}
+	}
 	payloadDoc := ojson.NewDoc([]byte(`{}`))
 	if errSet := payloadDoc.Set("type", wsEventTypeError); errSet != nil {
 		return nil, errSet
