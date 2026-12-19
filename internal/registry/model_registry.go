@@ -1723,6 +1723,17 @@ func isQuotaSuspension(reason string) bool {
 	return strings.EqualFold(reason, "quota") || strings.EqualFold(reason, "credential_quota")
 }
 
+// SuspendReasonTransient marks a client suspended after a transient upstream
+// failure, such as a 5xx, a timeout or a dropped connection.
+const SuspendReasonTransient = "transient"
+
+// isTemporarySuspension reports whether a suspended client recovers on its own.
+// Model lists keep a model whose unavailable clients are all temporary, so
+// clients that cache the list do not drop it during a short upstream outage.
+func isTemporarySuspension(reason string) bool {
+	return isQuotaSuspension(reason) || strings.EqualFold(reason, SuspendReasonTransient)
+}
+
 func clientSuspensionActive(registration *ModelRegistration, clientID string, now time.Time) (string, time.Time, bool) {
 	if registration == nil || len(registration.SuspendedClients) == 0 {
 		return "", time.Time{}, false
@@ -1787,7 +1798,7 @@ func modelRegistrationAvailability(registration *ModelRegistration, now time.Tim
 			if recoveryAt, ok := clientQuotaRecoveryAt(registration, clientID, registration.QuotaExceededClients[clientID]); ok && now.Before(recoveryAt) {
 				quotaAndSuspended++
 			}
-			if isQuotaSuspension(reason) {
+			if isTemporarySuspension(reason) {
 				cooldownSuspended++
 				continue
 			}
@@ -1987,7 +1998,7 @@ func (r *ModelRegistry) GetAvailableModelsByProvider(provider string) []*ModelIn
 					if recoveryAt, okRecovery := clientQuotaRecoveryAt(registration, clientID, registration.QuotaExceededClients[clientID]); okRecovery && now.Before(recoveryAt) {
 						quotaAndSuspended++
 					}
-					if isQuotaSuspension(reason) {
+					if isTemporarySuspension(reason) {
 						cooldownSuspended++
 						continue
 					}

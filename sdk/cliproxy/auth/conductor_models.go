@@ -433,6 +433,9 @@ func (m *Manager) clientModelProjectionForAuth(auth *Auth, routeModel string, no
 			if credQuotaDominates && !strings.EqualFold(suspendReason, "quota") && !strings.EqualFold(suspendReason, "credential_quota") {
 				suspendReason = "credential_quota"
 			}
+			if !credQuotaDominates && !strings.EqualFold(suspendReason, "quota") && isTransientUpstreamFailure(state.LastError) {
+				suspendReason = registry.SuspendReasonTransient
+			}
 		default:
 			suspendUntil = authFallbackUntil
 			if credQuotaUntil.After(suspendUntil) {
@@ -996,4 +999,14 @@ func ModelAliasEntries[T ModelAliasEntry](models []T) []ModelAliasEntry {
 		out = append(out, models[i])
 	}
 	return out
+}
+
+// isTransientUpstreamFailure reports whether err is an upstream failure that
+// clears on its own: a timeout, a 5xx or a dropped connection.
+func isTransientUpstreamFailure(err *Error) bool {
+	if err == nil {
+		return false
+	}
+	status := statusCodeFromResult(err)
+	return status == http.StatusRequestTimeout || status >= http.StatusInternalServerError || isTransientTransportResultError(err)
 }
