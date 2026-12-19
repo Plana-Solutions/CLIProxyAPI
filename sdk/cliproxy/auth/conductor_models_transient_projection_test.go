@@ -74,8 +74,8 @@ func TestManager_ClientModelProjection_TransientCooldownExpiresWithForkedAlias(t
 	}
 
 	listedDuring := openAIListedModelSet(reg.GetAvailableModels("openai"))
-	if listedDuring["grok-4.7"] || listedDuring["grok-4.7-cp"] {
-		t.Fatalf("expected grok-4.7 and grok-4.7-cp to be hidden during live transient cooldown, got %v", listedDuring)
+	if !listedDuring["grok-4.7"] || !listedDuring["grok-4.7-cp"] {
+		t.Fatalf("expected grok-4.7 and grok-4.7-cp to stay listed during live transient cooldown, got %v", listedDuring)
 	}
 	if !listedDuring["grok-4.6"] {
 		t.Fatalf("expected unaffected sibling grok-4.6 to remain listed, got %v", listedDuring)
